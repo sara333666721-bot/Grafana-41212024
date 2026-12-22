@@ -754,19 +754,80 @@ table.custom-table tr:hover td {
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
-  padding: 8px;
+  padding: 8px 6px;
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
 }
 .auth-role-tab.active {
   background: var(--gradient-brand);
   color: #fff;
   box-shadow: 0 2px 10px rgba(99, 102, 241, 0.35);
+}
+.auth-modal-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 20px;
+  padding: 0 26px 26px;
+}
+@media (max-width: 760px) {
+  .auth-modal-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.test-role-card {
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: left;
+  width: 100%;
+  font-family: inherit;
+  color: var(--text-main);
+}
+.test-role-card:hover {
+  border-color: var(--accent-cyan);
+  background: rgba(30, 41, 59, 0.9);
+  transform: translateY(-1px);
+}
+.test-role-card.selected {
+  border-color: var(--accent-emerald);
+  background: rgba(16, 185, 129, 0.12);
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.2);
+}
+.test-cred-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: #cbd5e1;
+}
+.app-toast {
+  position: fixed;
+  top: 80px;
+  right: 24px;
+  z-index: 100000;
+  background: rgba(19, 27, 46, 0.96);
+  border: 1px solid var(--accent-emerald);
+  color: #fff;
+  padding: 12px 18px;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  backdrop-filter: blur(12px);
+  animation: fadeIn 0.25s ease-out;
 }
 @keyframes modalPop {
   from { opacity: 0; transform: scale(0.92) translateY(12px); }
@@ -3023,12 +3084,131 @@ function speakRadarPlan() {
 
 
 
-// ================= AUTHENTICATION LOGIC =================
-let currentAuthRole = 'traveler';
+// ================= AUTHENTICATION LOGIC (MULTI-ROLE) =================
+let currentAuthRole = 'hotel';
+let selectedTestRoleKey = 'rm_hyatt';
+
+const TEST_ROLE_ACCOUNTS = [
+  {
+    key: 'rm_hyatt',
+    tabCategory: 'hotel',
+    icon: '📊',
+    title: 'RM 營收管理經理',
+    subTitle: 'Grand Hyatt Taipei 台北君悅',
+    email: 'rm.chen@grandhyatt-taipei.com',
+    password: 'HyattRM#2026',
+    hotelId: 'ASIA-143',
+    displayName: '陳總監 · 台北君悅 (RM)',
+    roleLabel: 'RM 營收管理師',
+    badgeClass: 'badge-purple',
+    permissions: '動態定價試算 · RevPAR 分析 · 競爭力雷達 · 收益優化',
+    defaultView: 'view-hotel'
+  },
+  {
+    key: 'investor',
+    tabCategory: 'hotel',
+    icon: '💎',
+    title: '飯店投資人 / 利害關係人',
+    subTitle: '亞太旅宿資產評估',
+    email: 'stakeholder@asia-capital.vc',
+    password: 'InvestROI#888',
+    hotelId: 'ASIA-143',
+    displayName: '王董事 · 利害關係人',
+    roleLabel: '投資人 / 股東',
+    badgeClass: 'badge-amber',
+    permissions: '投資報酬評估 · 跨城市 RevPAR 對比 · 財務績效',
+    defaultView: 'view-pricing'
+  },
+  {
+    key: 'gm_regent',
+    tabCategory: 'hotel',
+    icon: '🏢',
+    title: '旅館營運總監 (GM)',
+    subTitle: 'Regent Taipei 台北晶華',
+    email: 'gm.lin@regent-taipei.com',
+    password: 'RegentGM#2026',
+    hotelId: 'ASIA-142',
+    displayName: '林總監 · 台北晶華酒店',
+    roleLabel: '旅館營運總監',
+    badgeClass: 'badge-blue',
+    permissions: '全館住房率監控 · 淡旺季調度 · 天氣活動應對',
+    defaultView: 'view-seasonal'
+  },
+  {
+    key: 'traveler',
+    tabCategory: 'traveler',
+    icon: '✈️',
+    title: 'VIP 商務 / 自由行旅客',
+    subTitle: 'AI 智慧旅遊會員',
+    email: 'amy.vip@smart-travel.tw',
+    password: 'TravelVIP#2026',
+    hotelId: '',
+    displayName: 'Amy · VIP 尊榮旅客',
+    roleLabel: 'VIP 旅客會員',
+    badgeClass: 'badge-green',
+    permissions: '城市比價診斷 · AI 行程規劃 · 整合預訂 · 語音助理',
+    defaultView: 'view-travel'
+  },
+  {
+    key: 'admin',
+    tabCategory: 'admin',
+    icon: '🛡️',
+    title: '系統管理員 / 數據分析師',
+    subTitle: '全亞洲 11 國 165 館總控',
+    email: 'admin.ops@grafana-asia.io',
+    password: 'AdminSys#4121',
+    hotelId: 'ALL-165',
+    displayName: '系統管理員 (全區)',
+    roleLabel: '全權限管理員',
+    badgeClass: 'badge-rose',
+    permissions: '全平台 80,848 筆資料治理 · 系統維運 · 全頁權限',
+    defaultView: 'view-overview'
+  }
+];
+
+function showToast(message, borderColor = 'var(--accent-emerald)') {
+  const existing = document.getElementById('app-toast-banner');
+  if (existing) existing.remove();
+  const toast = document.createElement('div');
+  toast.id = 'app-toast-banner';
+  toast.className = 'app-toast';
+  toast.style.borderColor = borderColor;
+  toast.innerHTML = `<span>${message}</span>`;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    if (toast.parentNode) toast.remove();
+  }, 4200);
+}
+
+function renderTestRoleCards() {
+  const container = document.getElementById('test-role-list');
+  if (!container) return;
+  container.innerHTML = TEST_ROLE_ACCOUNTS.map(acc => `
+    <div class="test-role-card ${selectedTestRoleKey === acc.key ? 'selected' : ''}" id="role-card-${acc.key}" onclick="selectTestRoleAccount('${acc.key}')">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+        <div style="display:flex; align-items:center; gap:6px; font-weight:800; font-size:12px; color:#fff;">
+          <span>${acc.icon}</span>
+          <span>${acc.title}</span>
+        </div>
+        <span class="badge-tag ${acc.badgeClass}" style="font-size:10px; padding:1px 6px;">${acc.subTitle}</span>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-bottom:4px;">
+        <span class="test-cred-pill">帳號: ${acc.email}</span>
+        <span class="test-cred-pill">密碼: ${acc.password}</span>
+        ${acc.hotelId ? `<span class="test-cred-pill" style="color:#a5b4fc;">館碼: ${acc.hotelId}</span>` : ''}
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+        <span style="font-size:10.5px; color:var(--text-muted);">${acc.permissions}</span>
+        <span style="font-size:10.5px; color:var(--accent-cyan); font-weight:700; white-space:nowrap;">點選帶入 ➔</span>
+      </div>
+    </div>
+  `).join('');
+}
 
 function openLoginModal() {
   const modal = document.getElementById('auth-modal');
   if (modal) {
+    renderTestRoleCards();
     modal.style.display = 'flex';
   }
 }
@@ -3044,22 +3224,28 @@ function switchAuthRole(role) {
   currentAuthRole = role;
   const tabTraveler = document.getElementById('auth-tab-traveler');
   const tabHotel = document.getElementById('auth-tab-hotel');
+  const tabAdmin = document.getElementById('auth-tab-admin');
   const hotelGroup = document.getElementById('auth-hotel-code-group');
   const labelAccount = document.getElementById('auth-label-account');
   const emailInput = document.getElementById('auth-input-email');
 
+  [tabTraveler, tabHotel, tabAdmin].forEach(t => t && t.classList.remove('active'));
+
   if (role === 'hotel') {
-    tabHotel.classList.add('active');
-    tabTraveler.classList.remove('active');
+    if (tabHotel) tabHotel.classList.add('active');
     hotelGroup.style.display = 'block';
-    labelAccount.textContent = '企業/館別管理帳號';
-    emailInput.placeholder = 'manager@regent-taipei.com';
+    labelAccount.textContent = '企業 / 飯店管理帳號';
+    emailInput.placeholder = 'rm.chen@grandhyatt-taipei.com';
+  } else if (role === 'admin') {
+    if (tabAdmin) tabAdmin.classList.add('active');
+    hotelGroup.style.display = 'block';
+    labelAccount.textContent = '系統管理員 / 分析師帳號';
+    emailInput.placeholder = 'admin.ops@grafana-asia.io';
   } else {
-    tabTraveler.classList.add('active');
-    tabHotel.classList.remove('active');
+    if (tabTraveler) tabTraveler.classList.add('active');
     hotelGroup.style.display = 'none';
-    labelAccount.textContent = '電子郵件 / 會員帳號';
-    emailInput.placeholder = 'name@example.com';
+    labelAccount.textContent = '電子郵件 / 旅客會員帳號';
+    emailInput.placeholder = 'amy.vip@smart-travel.tw';
   }
 }
 
@@ -3070,57 +3256,110 @@ function togglePasswordVisibility() {
   }
 }
 
-function quickFillAccount(type) {
+function selectTestRoleAccount(key) {
+  const acc = TEST_ROLE_ACCOUNTS.find(a => a.key === key);
+  if (!acc) return;
+  selectedTestRoleKey = key;
+
+  switchAuthRole(acc.tabCategory);
   const emailInput = document.getElementById('auth-input-email');
   const pwdInput = document.getElementById('auth-input-password');
   const hotelIdInput = document.getElementById('auth-input-hotelid');
+  const statusHint = document.getElementById('auth-fill-hint');
 
-  if (type === 'manager') {
-    switchAuthRole('hotel');
-    emailInput.value = 'manager.lin@regent-taipei.com';
-    pwdInput.value = 'admin888';
-    hotelIdInput.value = 'ASIA-142';
-  } else {
-    switchAuthRole('traveler');
-    emailInput.value = 'amy.traveler@smart-tour.com';
-    pwdInput.value = 'amy2026';
+  if (emailInput) emailInput.value = acc.email;
+  if (pwdInput) pwdInput.value = acc.password;
+  if (hotelIdInput) hotelIdInput.value = acc.hotelId || '';
+  if (statusHint) {
+    statusHint.style.display = 'block';
+    statusHint.innerHTML = `✅ 已帶入 <strong>${acc.icon} ${acc.title}</strong> 測試帳號，請點擊下方「登入系統」`;
   }
+
+  renderTestRoleCards();
+}
+
+function quickFillAccount(type) {
+  if (type === 'manager') selectTestRoleAccount('rm_hyatt');
+  else selectTestRoleAccount('traveler');
 }
 
 function handleLoginSubmit(event) {
   event.preventDefault();
-  const email = document.getElementById('auth-input-email').value;
-  const hotelId = document.getElementById('auth-input-hotelid').value;
+  const email = document.getElementById('auth-input-email').value.trim();
+  const hotelId = document.getElementById('auth-input-hotelid').value.trim();
 
-  let displayName = '尊榮會員 · Amy';
-  let roleLabel = 'VIP旅客';
-  let icon = '✈️';
+  const matched = TEST_ROLE_ACCOUNTS.find(a => a.email.toLowerCase() === email.toLowerCase());
 
-  if (currentAuthRole === 'hotel' || email.includes('manager') || email.includes('regent')) {
-    displayName = '林經理 · 台北晶華酒店';
-    roleLabel = '飯店收益經理';
-    icon = '🏢';
+  let userProfile;
+  if (matched) {
+    userProfile = {
+      email: matched.email,
+      displayName: matched.displayName,
+      role: matched.tabCategory,
+      roleKey: matched.key,
+      roleLabel: matched.roleLabel,
+      badgeClass: matched.badgeClass,
+      icon: matched.icon,
+      hotelId: hotelId || matched.hotelId,
+      permissions: matched.permissions,
+      defaultView: matched.defaultView,
+      loginTime: new Date().toISOString()
+    };
+  } else {
+    let displayName = '尊榮會員 · ' + (email.split('@')[0] || 'Guest');
+    let roleLabel = 'VIP 旅客會員';
+    let badgeClass = 'badge-green';
+    let icon = '✈️';
+    let defaultView = 'view-travel';
+
+    if (currentAuthRole === 'hotel') {
+      displayName = '管理經理 · ' + (hotelId || '台北君悅');
+      roleLabel = '飯店營運端';
+      badgeClass = 'badge-purple';
+      icon = '🏢';
+      defaultView = 'view-hotel';
+    } else if (currentAuthRole === 'admin') {
+      displayName = '系統管理員';
+      roleLabel = '全權限管理員';
+      badgeClass = 'badge-rose';
+      icon = '🛡️';
+      defaultView = 'view-overview';
+    }
+
+    userProfile = {
+      email,
+      displayName,
+      role: currentAuthRole,
+      roleKey: currentAuthRole,
+      roleLabel,
+      badgeClass,
+      icon,
+      hotelId: hotelId || 'ASIA-143',
+      permissions: '標準平台功能權限',
+      defaultView,
+      loginTime: new Date().toISOString()
+    };
   }
-
-  const userProfile = {
-    email,
-    displayName,
-    role: currentAuthRole,
-    roleLabel,
-    icon,
-    hotelId: hotelId || 'ASIA-142',
-    loginTime: new Date().toISOString()
-  };
 
   localStorage.setItem('asia_hotel_user', JSON.stringify(userProfile));
   applyUserProfile(userProfile);
   closeLoginModal();
 
-  alert(`🎉 歡迎回來，${displayName}！已成功登入並為您載入${roleLabel}專屬決策權限。`);
-
-  if (typeof speakText === 'function') {
-    speakText(`歡迎回來，${displayName}！已為您解鎖系統專屬權限。`);
+  // If hotel-scoped account, preselect target hotel in simulator & detail view
+  if (userProfile.hotelId && userProfile.hotelId.startsWith('ASIA-')) {
+    const simSel = document.getElementById('sim-hotel-select');
+    const hSel = document.getElementById('hotel-selector');
+    if (simSel && [...simSel.options].some(o => o.value === userProfile.hotelId)) {
+      simSel.value = userProfile.hotelId;
+      if (typeof runRevenueSim === 'function') runRevenueSim();
+    }
+    if (hSel && [...hSel.options].some(o => o.value === userProfile.hotelId)) {
+      hSel.value = userProfile.hotelId;
+      if (typeof loadHotelDetail === 'function') loadHotelDetail();
+    }
   }
+
+  showToast(`🎉 歡迎回來，${userProfile.displayName}！已載入「${userProfile.roleLabel}」專屬權限。`);
 }
 
 function simulateSocialLogin(provider) {
@@ -3128,8 +3367,11 @@ function simulateSocialLogin(provider) {
     email: `social_${provider.toLowerCase()}@smart-travel.com`,
     displayName: `${provider} 快速驗證會員`,
     role: 'traveler',
-    roleLabel: '社群會員',
+    roleKey: 'traveler',
+    roleLabel: '社群旅客會員',
+    badgeClass: 'badge-green',
     icon: '🌐',
+    permissions: 'AI 行程規劃 · 預算試算 · 整合預訂',
     loginTime: new Date().toISOString()
   };
 
@@ -3137,7 +3379,7 @@ function simulateSocialLogin(provider) {
   applyUserProfile(userProfile);
   closeLoginModal();
 
-  alert(`🎉 透過 ${provider} 登入成功！已為您自動同步會員偏好行程。`);
+  showToast(`🎉 透過 ${provider} 登入成功！已同步個人旅遊偏好。`);
 }
 
 function applyUserProfile(profile) {
@@ -3154,7 +3396,7 @@ function applyUserProfile(profile) {
     if (nameEl) nameEl.textContent = profile.displayName || profile.email;
     if (roleBadge) {
       roleBadge.textContent = profile.roleLabel || '會員';
-      roleBadge.className = (profile.role === 'hotel') ? 'badge-tag badge-purple' : 'badge-tag badge-green';
+      roleBadge.className = 'badge-tag ' + (profile.badgeClass || (profile.role === 'hotel' ? 'badge-purple' : 'badge-green'));
     }
   } else {
     if (openBtn) openBtn.style.display = 'flex';
@@ -3163,11 +3405,9 @@ function applyUserProfile(profile) {
 }
 
 function handleLogout() {
-  if (confirm('確定要登出系統嗎？')) {
-    localStorage.removeItem('asia_hotel_user');
-    applyUserProfile(null);
-    alert('您已安全登出。');
-  }
+  localStorage.removeItem('asia_hotel_user');
+  applyUserProfile(null);
+  showToast('👋 您已安全登出系統。', 'var(--accent-cyan)');
 }
 
 function checkPersistedAuth() {
@@ -3184,104 +3424,115 @@ function checkPersistedAuth() {
 
 </script>
 
-<!-- Login / Register Modal Dialog -->
-<div id="auth-modal" style="display:none; position:fixed; inset:0; background:rgba(10,14,26,0.85); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); z-index:99999; align-items:center; justify-content:center; padding:16px;">
-  <div style="background:var(--bg-card); border:1px solid var(--border-light); width:100%; max-width:440px; border-radius:20px; box-shadow:0 20px 60px rgba(0,0,0,0.8); overflow:hidden; position:relative; animation:modalPop 0.3s cubic-bezier(0.16, 1, 0.3, 1);">
+<!-- Multi-Role Login / Register Modal Dialog -->
+<div id="auth-modal" style="display:none; position:fixed; inset:0; background:rgba(10,14,26,0.86); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); z-index:99999; align-items:center; justify-content:center; padding:16px; overflow-y:auto;">
+  <div style="background:var(--bg-card); border:1px solid var(--border-light); width:100%; max-width:840px; border-radius:20px; box-shadow:0 24px 70px rgba(0,0,0,0.85); overflow:hidden; position:relative; animation:modalPop 0.3s cubic-bezier(0.16, 1, 0.3, 1); margin:auto;">
     <!-- Close Button -->
-    <button onclick="closeLoginModal()" style="position:absolute; top:16px; right:16px; background:rgba(255,255,255,0.05); border:1px solid var(--border); color:var(--text-muted); width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:14px; transition:all 0.2s;">
+    <button onclick="closeLoginModal()" style="position:absolute; top:16px; right:16px; background:rgba(255,255,255,0.06); border:1px solid var(--border); color:var(--text-muted); width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:14px; transition:all 0.2s; z-index:2;">
       ✕
     </button>
 
     <!-- Modal Header -->
-    <div style="padding:28px 28px 16px; text-align:center;">
-      <div style="width:52px; height:52px; margin:0 auto 12px; border-radius:14px; background:var(--gradient-brand); display:flex; align-items:center; justify-content:center; font-size:26px; box-shadow:0 8px 20px rgba(99,102,241,0.35);">
+    <div style="padding:22px 26px 14px; display:flex; align-items:center; gap:14px; border-bottom:1px solid var(--border); background:rgba(15,23,42,0.5); margin-bottom:18px;">
+      <div style="width:46px; height:46px; border-radius:12px; background:var(--gradient-brand); display:flex; align-items:center; justify-content:center; font-size:24px; box-shadow:0 8px 20px rgba(99,102,241,0.35); flex-shrink:0;">
         🏨
       </div>
-      <h3 style="font-size:20px; font-weight:800; color:#fff; letter-spacing:-0.3px;">登入亞洲旅館智慧分析平台</h3>
-      <p style="font-size:12px; color:var(--text-muted); margin-top:4px;">解鎖飯店收益決策分析與 AI 智慧旅遊客製化行程</p>
-    </div>
-
-    <!-- Role Switcher Tabs -->
-    <div style="padding:0 28px; margin-bottom:16px;">
-      <div style="background:var(--bg-input); padding:4px; border-radius:12px; display:grid; grid-template-columns:1fr 1fr; gap:4px; border:1px solid var(--border);">
-        <button id="auth-tab-traveler" class="auth-role-tab active" onclick="switchAuthRole('traveler')">
-          ✈️ 旅客會員端
-        </button>
-        <button id="auth-tab-hotel" class="auth-role-tab" onclick="switchAuthRole('hotel')">
-          🏢 飯店經營端
-        </button>
+      <div>
+        <h3 style="font-size:18px; font-weight:800; color:#fff; letter-spacing:-0.3px;">亞洲旅館智慧分析平台 · 多角色身份登入中心</h3>
+        <p style="font-size:12px; color:var(--text-muted); margin-top:2px;">支援 RM 營收管理師、飯店投資人、旅館總監、VIP 旅客與系統管理員，右側可點選測試帳號一鍵帶入</p>
       </div>
     </div>
 
-    <!-- Form Body -->
-    <form id="auth-login-form" onsubmit="handleLoginSubmit(event)" style="padding:0 28px 28px; display:flex; flex-direction:column; gap:13px;">
-      <!-- Account Field -->
+    <div class="auth-modal-grid">
+      <!-- Left Column: Login Form -->
       <div>
-        <label id="auth-label-account" style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:6px;">電子郵件 / 會員帳號</label>
-        <input type="text" id="auth-input-email" required placeholder="name@example.com" class="filter-input" style="width:100%; padding:10px 14px; font-size:13px; border-radius:10px;">
-      </div>
-
-      <!-- Password Field -->
-      <div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
-          <label style="font-size:12px; font-weight:700; color:var(--text-muted);">密碼</label>
-          <a href="javascript:void(0)" onclick="alert('請使用下方「一鍵免密快速體驗」即可秒速登入！')" style="font-size:11px; color:var(--accent-cyan); text-decoration:none;">忘記密碼？</a>
+        <!-- Role Switcher Tabs -->
+        <div style="margin-bottom:14px;">
+          <div style="background:var(--bg-input); padding:4px; border-radius:12px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; border:1px solid var(--border);">
+            <button type="button" id="auth-tab-hotel" class="auth-role-tab active" onclick="switchAuthRole('hotel')">
+              🏢 飯店/投資端
+            </button>
+            <button type="button" id="auth-tab-traveler" class="auth-role-tab" onclick="switchAuthRole('traveler')">
+              ✈️ 旅客會員端
+            </button>
+            <button type="button" id="auth-tab-admin" class="auth-role-tab" onclick="switchAuthRole('admin')">
+              🛡️ 系統管理
+            </button>
+          </div>
         </div>
-        <div style="position:relative;">
-          <input type="password" id="auth-input-password" required placeholder="••••••••" class="filter-input" style="width:100%; padding:10px 40px 10px 14px; font-size:13px; border-radius:10px;">
-          <button type="button" onclick="togglePasswordVisibility()" style="position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:14px;">
-            👁️
+
+        <div id="auth-fill-hint" style="display:none; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.4); color:#34d399; padding:7px 10px; border-radius:8px; font-size:11.5px; margin-bottom:12px;"></div>
+
+        <!-- Form Body -->
+        <form id="auth-login-form" onsubmit="handleLoginSubmit(event)" style="display:flex; flex-direction:column; gap:12px;">
+          <!-- Account Field -->
+          <div>
+            <label id="auth-label-account" style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:5px;">企業 / 飯店管理帳號</label>
+            <input type="text" id="auth-input-email" required placeholder="rm.chen@grandhyatt-taipei.com" class="filter-input" style="width:100%; padding:10px 14px; font-size:13px; border-radius:10px;">
+          </div>
+
+          <!-- Password Field -->
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+              <label style="font-size:12px; font-weight:700; color:var(--text-muted);">密碼</label>
+              <a href="javascript:void(0)" onclick="selectTestRoleAccount('rm_hyatt')" style="font-size:11px; color:var(--accent-cyan); text-decoration:none;">帶入 RM 測試帳號</a>
+            </div>
+            <div style="position:relative;">
+              <input type="password" id="auth-input-password" required placeholder="••••••••" class="filter-input" style="width:100%; padding:10px 40px 10px 14px; font-size:13px; border-radius:10px;">
+              <button type="button" onclick="togglePasswordVisibility()" style="position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:14px;">
+                👁️
+              </button>
+            </div>
+          </div>
+
+          <!-- Hotel Code field -->
+          <div id="auth-hotel-code-group" style="display:block;">
+            <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:5px;">飯店 / 專案專屬代碼 (Hotel ID)</label>
+            <input type="text" id="auth-input-hotelid" placeholder="例如: ASIA-143 (台北君悅 Grand Hyatt Taipei)" class="filter-input" style="width:100%; padding:10px 14px; font-size:13px; border-radius:10px;">
+          </div>
+
+          <!-- Remember Me -->
+          <div style="display:flex; align-items:center; gap:8px;">
+            <input type="checkbox" id="auth-remember-me" checked style="accent-color:var(--accent-indigo); cursor:pointer;">
+            <label for="auth-remember-me" style="font-size:12px; color:var(--text-muted); cursor:pointer;">保持登入狀態並同步個人報表視角 (30 天)</label>
+          </div>
+
+          <!-- Submit Button -->
+          <button type="submit" id="auth-submit-btn" class="btn-action" style="padding:11px; font-size:14px; justify-content:center; border-radius:10px; margin-top:2px;">
+            🔐 登入系統
           </button>
+
+          <!-- Social Logins -->
+          <div style="position:relative; text-align:center; margin:4px 0;">
+            <div style="position:absolute; top:50%; left:0; right:0; height:1px; background:var(--border);"></div>
+            <span style="position:relative; background:var(--bg-card); padding:0 10px; font-size:11px; color:var(--text-dim);">或透過第三方快速驗證</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <button type="button" class="btn-action btn-secondary" onclick="simulateSocialLogin('Google')" style="padding:7px; font-size:12px; justify-content:center;">
+              🌐 Google
+            </button>
+            <button type="button" class="btn-action btn-secondary" onclick="simulateSocialLogin('LINE')" style="padding:7px; font-size:12px; justify-content:center;">
+              💬 LINE
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Right Column: Multi-Role Test Account Selector -->
+      <div style="background:rgba(15,23,42,0.55); border:1px solid var(--border); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="font-size:13px; font-weight:800; color:var(--accent-amber); display:flex; align-items:center; gap:6px;">
+            <span>🧪 多角色測試帳號專區</span>
+          </div>
+          <span style="font-size:10.5px; color:var(--text-muted);">點選任一角色立即帶入表單</span>
+        </div>
+
+        <div id="test-role-list" style="display:flex; flex-direction:column; gap:8px; max-height:390px; overflow-y:auto; padding-right:2px;">
+          <!-- Rendered by renderTestRoleCards() -->
         </div>
       </div>
-
-      <!-- Hotel Code field (only visible in Hotel mode) -->
-      <div id="auth-hotel-code-group" style="display:none;">
-        <label style="font-size:12px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:6px;">飯店專屬代碼 (Hotel ID)</label>
-        <input type="text" id="auth-input-hotelid" placeholder="例如: ASIA-142 (台北晶華)" class="filter-input" style="width:100%; padding:10px 14px; font-size:13px; border-radius:10px;">
-      </div>
-
-      <!-- Remember Me -->
-      <div style="display:flex; align-items:center; gap:8px;">
-        <input type="checkbox" id="auth-remember-me" checked style="accent-color:var(--accent-indigo); cursor:pointer;">
-        <label for="auth-remember-me" style="font-size:12px; color:var(--text-muted); cursor:pointer;">保持登入狀態 (30 天)</label>
-      </div>
-
-      <!-- Submit Button -->
-      <button type="submit" id="auth-submit-btn" class="btn-action" style="padding:11px; font-size:14px; justify-content:center; border-radius:10px; margin-top:4px;">
-        登入系統
-      </button>
-
-      <!-- Quick Demo Accounts (One-Click Auto Fill) -->
-      <div style="background:rgba(255,255,255,0.03); border:1px dashed var(--border-light); border-radius:10px; padding:10px 12px; margin-top:2px;">
-        <div style="font-size:11px; color:var(--accent-amber); font-weight:700; margin-bottom:6px; display:flex; align-items:center; gap:4px;">
-          ⚡ 一鍵快速體驗登入 (免手打)：
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn-action btn-secondary" onclick="quickFillAccount('manager')" style="padding:4px 8px; font-size:11px;">
-            🏢 飯店收益經理 (台北晶華)
-          </button>
-          <button type="button" class="btn-action btn-secondary" onclick="quickFillAccount('traveler')" style="padding:4px 8px; font-size:11px;">
-            ✈️ VIP 尊榮旅客 (Amy)
-          </button>
-        </div>
-      </div>
-
-      <!-- Social Logins -->
-      <div style="position:relative; text-align:center; margin:6px 0;">
-        <div style="position:absolute; top:50%; left:0; right:0; height:1px; background:var(--border);"></div>
-        <span style="position:relative; background:var(--bg-card); padding:0 10px; font-size:11px; color:var(--text-dim);">或透過第三方登入</span>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <button type="button" class="btn-action btn-secondary" onclick="simulateSocialLogin('Google')" style="padding:7px; font-size:12px; justify-content:center;">
-          🌐 Google
-        </button>
-        <button type="button" class="btn-action btn-secondary" onclick="simulateSocialLogin('LINE')" style="padding:7px; font-size:12px; justify-content:center;">
-          💬 LINE
-        </button>
-      </div>
-    </form>
+    </div>
   </div>
 </div>
 
